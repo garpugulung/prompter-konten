@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prompter Rekam</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: perangkat studio kecil yang presisi dan tenang
+   IDEA: panel synthesizer Teenage Engineering versi gelap, tombol seperti tuts terang
+   PICTURE: kamera besar dengan modul prompter di dekat lensa
+   COLOUR: casing grafit, tuts abu terang, oranye sebagai aksen, merah REC
+   LAYOUT: dok pengaturan menempel di atas, rundown modul-modul di bawahnya */
+:root{--bg:#0f1011;--pan:#18191b;--pan2:#222326;--line:#303236;--ink:#ecebe6;--mut:#86888e;--acc:#ff5a1f;--rec:#ff2d2d;--warn:#ffb21a;--key:#d9d7d1;--keyInk:#151515;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;--fs:44px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:var(--key);color:var(--keyInk);border-radius:6px;padding:9px 14px;min-height:44px;white-space:nowrap;font-weight:600;font-size:15px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2),0 1px 0 rgba(0,0,0,.7);transition:transform .05s}
+button:hover{filter:brightness(1.06)}button:active{transform:translateY(1px);box-shadow:inset 0 -1px 0 rgba(0,0,0,.2)}
+button:disabled{opacity:.35;cursor:default;transform:none}
+button.pri{background:var(--acc);color:#111}
+button.rec{background:var(--rec);color:#fff}
+button.ghost{background:#2b2d31;color:var(--ink);box-shadow:inset 0 -3px 0 rgba(0,0,0,.35),0 1px 0 rgba(0,0,0,.7)}
+button.ico{min-width:40px;min-height:40px;padding:4px 10px}
+button[aria-pressed=true]{background:var(--acc);color:#111}
+input,select,textarea{background:#0a0a0b;border:1px solid var(--line);border-radius:5px;padding:9px 11px;font-size:16px}
+input[type=range]{accent-color:var(--acc);padding:0;border:0;background:none;height:28px}
+input[type=checkbox]{appearance:none;width:40px;height:22px;border-radius:11px;background:#2b2d31;border:1px solid var(--line);position:relative;cursor:pointer;flex:none;padding:0;margin:0}
+input[type=checkbox]::before{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--key);transition:left .12s}
+input[type=checkbox]:checked{background:var(--acc);border-color:var(--acc)}input[type=checkbox]:checked::before{left:20px;background:#111}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hide{display:none!important}
+.mut{color:var(--mut)}small{font-size:13px}
+.lbl{font:500 11px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--pan)}
+header h1{font:700 14px/1 var(--mono);text-transform:uppercase;letter-spacing:.1em;margin:0 auto 0 0;display:flex;align-items:center;gap:10px}
+header h1 i{width:10px;height:10px;border-radius:50%;background:var(--acc)}
+header h1 span{color:var(--mut);font-weight:400}
+.tabs{display:flex;gap:6px}
+</style>
+<header>
+  <h1><i></i>Prompter Rekam <span>PR-1</span></h1>
+  <div class="tabs">
+    <button id="tEdit" aria-pressed="true">1. Rancang</button>
+    <button id="tStudio" aria-pressed="false">2. Studio</button>
+  </div>
+</header>
+
+<style>
+#vEdit{flex:1;overflow:auto;padding:0 0 60px}
+.wrapE{max-width:1020px;margin:0 auto;padding:0 max(4vw,16px)}
+.dock{position:sticky;top:0;z-index:4;background:rgba(24,25,27,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:12px 0 14px;margin-bottom:24px}
+.dk{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:flex-end}
+.grp{display:flex;flex-direction:column;gap:6px}
+.grp input[type=range]{width:150px}
+.tg{display:flex;align-items:center;gap:10px;font-size:14px;min-height:44px;max-width:210px;line-height:1.25;cursor:pointer}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+h2{font-size:30px;line-height:1.05;margin:0 0 6px;font-weight:700}
+#sum{font-family:var(--mono);font-size:14px}
+.plan{display:flex;height:58px;border-radius:6px;overflow:hidden;margin:16px 0 22px;gap:3px}
+.plan div{display:flex;flex-direction:column;justify-content:center;padding:0 10px;overflow:hidden;white-space:nowrap;color:#111}
+.plan div b{font-size:14px;overflow:hidden;text-overflow:ellipsis}.plan div span{font:500 12px var(--mono)}
+.plan div:nth-child(4n+1){background:var(--acc)}.plan div:nth-child(4n+2){background:#4b82ff}.plan div:nth-child(4n+3){background:#36c27a}.plan div:nth-child(4n){background:var(--key)}
+.seg{background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+.sh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sn{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--mut);white-space:nowrap;display:flex;align-items:center;gap:8px}
+.sn::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.seg:nth-child(4n+2) .sn::before{background:#4b82ff}.seg:nth-child(4n+3) .sn::before{background:#36c27a}.seg:nth-child(4n) .sn::before{background:var(--key)}
+.sname{flex:1 1 200px;font-weight:700;font-size:17px}
+.st{font-family:var(--mono);font-size:14px;color:var(--mut);white-space:nowrap}
+.pts{list-style:none;margin:12px 0 8px;padding:0;counter-reset:p}
+.pts li{display:flex;gap:6px;align-items:center;margin-bottom:6px;counter-increment:p}
+.pts li::before{content:counter(p,decimal-leading-zero);width:26px;text-align:right;color:var(--mut);font:12px var(--mono);flex:none}
+.pt{flex:1}
+.pd{width:78px;text-align:center;font-family:var(--mono);font-size:15px;flex:none}
+textarea{width:100%;line-height:1.6;resize:vertical}
+@media(max-width:600px){.dock{position:static}.acts{margin-left:0}.pts li{flex-wrap:wrap}.pt{flex-basis:100%}.pts li::before{display:none}}
+</style>
+<main id="vEdit">
+<div class="dock"><div class="wrapE dk">
+  <div class="grp"><span class="lbl">Mode</span><div class="row"><button data-mode="poin">Poin + timer</button><button data-mode="naskah">Naskah penuh</button></div></div>
+  <label class="grp"><span class="lbl">Ukuran huruf</span><input type="range" id="fs" min="24" max="96"></label>
+  <label class="grp" id="lSpeed"><span class="lbl">Kecepatan gulir</span><input type="range" id="speed" min="1" max="15"></label>
+  <label class="grp"><span class="lbl">Posisi prompter</span>
+    <select id="pos"><option value="top">Atas (dekat kamera)</option><option value="mid">Tengah</option><option value="bot">Bawah</option></select></label>
+  <label class="tg"><input type="checkbox" id="auto"><span>Pindah poin otomatis saat waktu habis</span></label>
+  <label class="tg"><input type="checkbox" id="mirror"><span>Balik teks (kaca teleprompter)</span></label>
+  <div class="acts">
+    <button class="ghost" id="exp">Ekspor</button>
+    <button class="ghost" id="impB">Impor</button><input type="file" id="imp" accept=".json,application/json" class="hide">
+    <button class="ghost" id="reset">Kembalikan contoh</button>
+    <button class="pri" id="goStudio">Lanjut ke Studio →</button>
+  </div>
+</div></div>
+<div class="wrapE">
+  <section id="edPoin">
+    <h2>Rundown</h2>
+    <div class="mut" id="sum"></div>
+    <small class="mut" id="sampleNote">Ini contoh rundown. Ganti dengan topikmu (tersimpan otomatis di browser ini).</small>
+    <div class="plan" id="plan"></div>
+    <div id="segs"></div>
+    <button class="ghost" id="addSeg">+ Tambah segmen</button>
+  </section>
+
+  <section id="edNaskah" class="hide">
+    <h2>Naskah</h2>
+    <p class="mut" style="margin-top:0">Baris yang diawali <b>#</b> tampil sebagai judul bagian berwarna oranye. Estimasi: <b id="est"></b></p>
+    <textarea id="script" rows="16" placeholder="Tulis atau tempel naskahmu di sini…"></textarea>
+  </section>
+</div>
+</main>
+
+
+<style>
+#vStudio{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.stage{position:relative;flex:1;min-height:260px;background:#000;display:flex;justify-content:center;overflow:hidden}
+.stage video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
+.stage.vert video{width:auto;aspect-ratio:9/16;object-fit:cover}
+.nocam{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:12px;padding:20px;color:var(--mut)}
+.ov{position:absolute;left:50%;transform:translateX(-50%);width:min(960px,94%);background:rgba(15,16,17,.8);backdrop-filter:blur(6px);border-radius:10px;padding:16px 20px;border:1px solid rgba(255,255,255,.1)}
+.pos-top{top:14px}.pos-mid{top:50%;transform:translate(-50%,-50%)}.pos-bot{bottom:14px}
+.mir .flipx{transform:scaleX(-1)}
+.meta{display:flex;justify-content:space-between;gap:10px;font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);flex-wrap:wrap}
+.meta b{color:var(--acc);font-weight:700}
+.mainp{display:flex;align-items:center;gap:18px;margin:6px 0 10px}
+.ptxt{flex:1;font-size:var(--fs);line-height:1.1;font-weight:700;text-wrap:balance}
+.ptime{font-family:var(--mono);font-size:calc(var(--fs)*1.05);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+.ptime.warn{color:var(--warn)}.ptime.over{color:var(--rec)}
+.pbar{height:6px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:var(--acc)}
+.pbar.over i{background:var(--rec)}
+.next{margin-top:8px;font:13px var(--mono);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip{display:flex;gap:3px;margin-top:10px;height:8px}
+.strip span{display:flex;gap:1px}
+.strip em{flex:1;background:rgba(255,255,255,.16);border-radius:2px}
+.strip em.done{background:rgba(255,90,31,.45)}.strip em.cur{background:var(--acc)}
+#ovNaskah{height:min(46%,420px);padding:0;overflow:hidden}
+#ovNaskah.pos-mid{height:min(60%,520px)}
+.scr{position:absolute;inset:0;overflow:hidden;-webkit-mask:linear-gradient(transparent,#000 14%,#000 80%,transparent);mask:linear-gradient(transparent,#000 14%,#000 80%,transparent)}
+#scrTxt{padding:0 28px;font-size:var(--fs);line-height:1.35;font-weight:600;will-change:transform}
+#scrTxt p{margin:0 0 .6em}#scrTxt h3{color:var(--acc);font-size:.7em;margin:0 0 .3em}
+.guide{position:absolute;left:0;right:0;top:26%;border-top:2px solid rgba(255,90,31,.6);pointer-events:none}
+.guide::before{content:"";position:absolute;left:6px;top:-8px;border:7px solid transparent;border-left-color:var(--acc)}
+.count{position:absolute;inset:0;display:grid;place-items:center;font:700 160px var(--mono);color:#fff;background:rgba(0,0,0,.35)}
+.badge{position:absolute;right:14px;bottom:14px;background:rgba(0,0,0,.65);padding:6px 12px;border-radius:6px;font:700 15px var(--mono);font-variant-numeric:tabular-nums}
+.badge.r::before{content:"● ";color:var(--rec)}
+.idle{position:absolute;bottom:14px;left:14px;background:rgba(0,0,0,.65);padding:6px 12px;border-radius:6px;font:12px var(--mono);color:var(--mut)}
+.bar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);background:var(--pan);flex-wrap:wrap}
+.bar .sp{flex:1}
+.bar details{position:relative}
+.bar summary{cursor:pointer;list-style:none;background:#2b2d31;border-radius:6px;font-weight:600;font-size:15px;padding:9px 14px;min-height:44px;display:flex;align-items:center}
+.cam-set{position:absolute;bottom:52px;right:0;width:min(340px,90vw);background:var(--pan2);border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;gap:10px;z-index:5}
+.cam-set label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.res{position:fixed;inset:0;background:rgba(0,0,0,.7);display:grid;place-items:center;z-index:20;padding:16px}
+.res>div{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:20px;width:min(760px,100%);max-height:92dvh;overflow:auto}
+.res h2{font-size:24px}
+.res video{width:100%;max-height:46dvh;background:#000;border-radius:10px}
+.res pre{background:#0a0a0b;border:1px solid var(--line);border-radius:6px;padding:12px;white-space:pre-wrap;font:13px/1.6 var(--mono);max-height:200px;overflow:auto}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:9px 14px;border-radius:6px;background:var(--acc);color:#111;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2);font-weight:700;text-decoration:none}
+#planInfo{font:13px var(--mono)}
+</style>
+<main id="vStudio" class="hide">
+  <div class="stage" id="stage">
+    <video id="cam" muted playsinline autoplay></video>
+    <div class="nocam" id="noCam">
+      <div style="font-size:20px;color:var(--ink);font-weight:700">Kamera belum menyala</div>
+      <div><button class="pri" id="camOn">Nyalakan kamera &amp; mikrofon</button></div>
+      <small id="camErr"></small>
+      <small>Kamu tetap bisa <b>Latihan</b> tanpa kamera.</small>
+    </div>
+    <div class="ov" id="ovPoin">
+      <div class="flipx">
+        <div class="meta"><span id="pSeg"></span><span id="pNum"></span></div>
+        <div class="mainp"><div class="ptxt" id="pTxt"></div><div class="ptime" id="pTime"></div></div>
+        <div class="pbar" id="pBar"><i id="pFill"></i></div>
+        <div class="next" id="pNext"></div>
+        <div class="strip" id="strip"></div>
+      </div>
+    </div>
+    <div class="ov" id="ovNaskah"><div class="scr flipx"><div id="scrTxt"></div></div><div class="guide"></div></div>
+    <div class="count hide" id="count"></div>
+    <div class="idle" id="idle">Spasi jeda · ← → pindah poin · ↑ ↓ kecepatan · Esc selesai · Teks prompter tidak ikut terekam</div>
+    <div class="badge hide" id="badge"></div>
+  </div>
+  <div class="bar">
+    <button id="bPrac">▶ Latihan</button>
+    <button class="rec" id="bRec">● Rekam</button>
+    <button id="bPause" disabled>⏸ Jeda</button>
+    <button id="bPrev" class="ico" disabled title="Poin sebelumnya (←)">◀</button>
+    <button id="bNext" class="ico" disabled title="Poin berikutnya (→)">▶</button>
+    <button id="bSlow" class="ico hide" title="Pelankan (↓)">−</button>
+    <button id="bFast" class="ico hide" title="Cepatkan (↑)">+</button>
+    <button id="bStop" disabled>■ Selesai</button>
+    <span class="sp"></span>
+    <span class="mut" id="planInfo"></span>
+    <details id="camDet"><summary>Kamera</summary>
+      <div class="cam-set">
+        <label>Kamera <select id="selCam"></select></label>
+        <label>Mikrofon <select id="selMic"></select></label>
+        <label>Kualitas <select id="selQ"><option value="720">720p</option><option value="1080" selected>1080p</option></select></label>
+        <label>Format video <select id="selF"><option value="h">Horizontal 16:9</option><option value="v">Vertikal 9:16 (potong tengah)</option></select></label>
+        <button id="camApply">Terapkan</button>
+      </div>
+    </details>
+  </div>
+</main>
+
+<div class="res hide" id="res"><div>
+  <h2 id="resT">Rekaman selesai</h2>
+  <p class="mut" id="resInfo"></p>
+  <div id="resVid"></div>
+  <h3 style="margin:16px 0 6px;font-size:17px">Penanda waktu per poin</h3>
+  <p class="mut" style="margin:0 0 8px;font-size:14px">Format chapter YouTube, juga berguna sebagai panduan saat mengedit.</p>
+  <pre id="resMarks"></pre>
+  <div class="row" style="margin-top:12px"><button id="copyM">Salin penanda</button><button id="resClose" class="ghost">Tutup</button></div>
+</div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const KEY='prompterRekam.v1';
+const SAMPLE={mode:'poin',auto:false,fs:44,speed:5,mirror:false,pos:'top',
+ script:'# Pembukaan\nHalo semuanya, selamat datang kembali.\nHari ini kita akan membahas satu hal yang sering bikin bingung: kenapa harga kebutuhan pokok naik padahal inflasi katanya rendah.\n\n# Isi\nPertama, kita lihat dulu apa itu inflasi dan bagaimana angkanya dihitung.\nKedua, kenapa yang kita rasakan di pasar bisa berbeda dengan angka resmi.\nKetiga, apa yang bisa kita lakukan sebagai konsumen.\n\n# Penutup\nJadi, angka rata-rata tidak selalu sama dengan isi dompet kita.\nKalau video ini bermanfaat, simpan dan bagikan ke temanmu. Sampai jumpa!',
+ segs:[
+  {name:'Pembukaan',pts:[{t:'Salam & sapa penonton',d:10},{t:'Perkenalkan tema hari ini',d:20},{t:'Kenapa topik ini penting',d:30}]},
+  {name:'Isi',pts:[{t:'Poin 1: apa itu inflasi & cara menghitungnya',d:60},{t:'Poin 2: kenapa terasa beda di pasar',d:60},{t:'Poin 3: yang bisa kita lakukan',d:45}]},
+  {name:'Penutup',pts:[{t:'Ringkas 3 poin tadi',d:20},{t:'Ajakan: simpan, bagikan, komentar',d:10}]}
+ ]};
+let D=null;
+try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!D||!Array.isArray(D.segs))D=JSON.parse(JSON.stringify(SAMPLE));
+let edited=false;
+const save=()=>{edited=true;$('#sampleNote').classList.add('hide');try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>{const neg=s<0;s=Math.abs(Math.round(s));return (neg?'+':'')+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const ch=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,p=n=>String(n).padStart(2,'0');return (h?h+':':'')+p(m)+':'+p(x)};
+const parseT=v=>{v=String(v).trim().replace(',','.');if(!v)return null;const p=v.split(':').map(Number);if(p.some(n=>isNaN(n)||n<0))return null;return Math.round(p.length>1?p[0]*60+p[1]:p[0])};
+const segTot=g=>g.pts.reduce((a,p)=>a+p.d,0);
+const allTot=()=>D.segs.reduce((a,g)=>a+segTot(g),0);
+const flat=()=>D.segs.flatMap((g,si)=>g.pts.map((p,pi)=>({si,pi,seg:g.name||('Segmen '+(si+1)),t:p.t,d:p.d,n:g.pts.length})));
+try{if(localStorage.getItem(KEY))$('#sampleNote').classList.add('hide')}catch(e){}
+
+/* ---------- Rancang ---------- */
+function renderPlan(){
+  const tot=allTot()||1;
+  $('#plan').innerHTML=D.segs.map(g=>`<div style="flex:${Math.max(segTot(g),1)/tot}" title="${esc(g.name)} · ${fmt(segTot(g))}"><b>${esc(g.name||'—')}</b><span>${fmt(segTot(g))}</span></div>`).join('');
+  const n=D.segs.reduce((a,g)=>a+g.pts.length,0);
+  $('#sum').innerHTML=`TOTAL <b style="color:var(--ink)">${fmt(allTot())}</b> · ${D.segs.length} SEGMEN · ${n} POIN`;
+}
+function renderSegs(){
+  $('#segs').innerHTML=D.segs.map((g,si)=>`<article class="seg" data-si="${si}">
+   <div class="sh"><span class="sn">Segmen ${si+1}</span>
+    <input class="sname" data-k="name" value="${esc(g.name)}" placeholder="Nama segmen, mis. Pembukaan" aria-label="Nama segmen">
+    <span class="st">${fmt(segTot(g))}</span>
+    <button class="ico ghost" data-a="sUp" title="Naikkan segmen" ${si?'':'disabled'}>↑</button>
+    <button class="ico ghost" data-a="sDn" title="Turunkan segmen" ${si<D.segs.length-1?'':'disabled'}>↓</button>
+    <button class="ico ghost" data-a="sDel" title="Hapus segmen">✕</button></div>
+   <ol class="pts">${g.pts.map((p,pi)=>`<li data-pi="${pi}">
+    <input class="pt" data-k="t" value="${esc(p.t)}" placeholder="Apa yang dibahas di poin ini" aria-label="Poin">
+    <input class="pd" data-k="d" value="${fmt(p.d)}" title="Durasi (menit:detik atau detik)" aria-label="Durasi">
+    <button class="ico ghost" data-a="pUp" title="Naikkan" ${pi?'':'disabled'}>↑</button>
+    <button class="ico ghost" data-a="pDn" title="Turunkan" ${pi<g.pts.length-1?'':'disabled'}>↓</button>
+    <button class="ico ghost" data-a="pDel" title="Hapus poin">✕</button></li>`).join('')}</ol>
+   <button class="ghost" data-a="pAdd">+ Poin</button></article>`).join('');
+  renderPlan();
+}
+const swap=(a,i,j)=>{[a[i],a[j]]=[a[j],a[i]]};
+$('#segs').addEventListener('input',e=>{
+  const el=e.target,k=el.dataset.k;if(!k||k==='d')return;
+  const si=+el.closest('.seg').dataset.si;
+  if(k==='name')D.segs[si].name=el.value;else D.segs[si].pts[+el.closest('li').dataset.pi].t=el.value;
+  save();if(k==='name')renderPlan();
+});
+$('#segs').addEventListener('change',e=>{
+  const el=e.target;if(el.dataset.k!=='d')return;
+  const seg=el.closest('.seg'),si=+seg.dataset.si,p=D.segs[si].pts[+el.closest('li').dataset.pi];
+  const v=parseT(el.value);if(v!==null&&v>0)p.d=v;
+  el.value=fmt(p.d);seg.querySelector('.st').textContent=fmt(segTot(D.segs[si]));save();renderPlan();
+});
+$('#segs').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;
+  const si=+b.closest('.seg').dataset.si,S=D.segs,P=S[si].pts,li=b.closest('li'),pi=li?+li.dataset.pi:-1;
+  switch(b.dataset.a){
+    case'sUp':swap(S,si,si-1);break;case'sDn':swap(S,si,si+1);break;
+    case'sDel':if(S[si].pts.some(p=>p.t)&&b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Yakin?';return}S.splice(si,1);break;
+    case'pUp':swap(P,pi,pi-1);break;case'pDn':swap(P,pi,pi+1);break;
+    case'pDel':P.splice(pi,1);break;
+    case'pAdd':P.push({t:'',d:30});save();renderSegs();document.querySelectorAll(`.seg[data-si="${si}"] .pt`)[P.length-1]?.focus();return;
+  }
+  save();renderSegs();
+});
+$('#addSeg').onclick=()=>{D.segs.push({name:'',pts:[{t:'',d:30}]});save();renderSegs();[...document.querySelectorAll('.sname')].pop()?.focus()};
+
+function setMode(m){
+  D.mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
+  $('#edPoin').classList.toggle('hide',m!=='poin');$('#edNaskah').classList.toggle('hide',m!=='naskah');
+  $('#lSpeed').classList.toggle('hide',m!=='naskah');
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{setMode(b.dataset.mode);save()});
+const est=()=>{const w=(D.script.match(/\S+/g)||[]).length;$('#est').textContent=`${w} kata ≈ ${fmt(w/130*60)} (130 kata/menit)`};
+$('#script').value=D.script||'';
+$('#script').oninput=e=>{D.script=e.target.value;est();save()};
+const fsEl=$('#fs'),spEl=$('#speed');
+fsEl.value=D.fs;spEl.value=D.speed;$('#auto').checked=!!D.auto;$('#mirror').checked=!!D.mirror;$('#pos').value=D.pos||'top';
+const applyLook=()=>{document.documentElement.style.setProperty('--fs',D.fs+'px');
+  ['#ovPoin','#ovNaskah'].forEach(s=>{const o=$(s);o.classList.remove('pos-top','pos-mid','pos-bot');o.classList.add('pos-'+(D.pos||'top'));o.classList.toggle('mir',!!D.mirror)})};
+fsEl.oninput=()=>{D.fs=+fsEl.value;applyLook();save()};
+spEl.oninput=()=>{D.speed=+spEl.value;save()};
+$('#auto').onchange=e=>{D.auto=e.target.checked;save()};
+$('#mirror').onchange=e=>{D.mirror=e.target.checked;applyLook();save()};
+$('#pos').onchange=e=>{D.pos=e.target.value;applyLook();save()};
+$('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,2)],{type:'application/json'}));a.download='rundown-prompter.json';a.click()};
+$('#impB').onclick=()=>$('#imp').click();
+$('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.segs))throw 0;D=Object.assign(JSON.parse(JSON.stringify(SAMPLE)),j);save();boot()}catch(x){$('#impB').textContent='File tidak valid'}e.target.value=''};
+$('#reset').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Yakin? Rundown sekarang akan diganti';return}
+  b.dataset.sure='';b.textContent='Kembalikan contoh';D=JSON.parse(JSON.stringify(SAMPLE));save();boot()};
+
+/* ---------- View ---------- */
+let view='edit';
+function show(v){
+  if(R.on)return;view=v;
+  $('#vEdit').classList.toggle('hide',v!=='edit');$('#vStudio').classList.toggle('hide',v!=='studio');
+  $('#tEdit').setAttribute('aria-pressed',v==='edit');$('#tStudio').setAttribute('aria-pressed',v==='studio');
+  if(v==='studio')prepStudio();
+}
+$('#tEdit').onclick=()=>show('edit');$('#tStudio').onclick=()=>show('studio');$('#goStudio').onclick=()=>show('studio');
+
+/* ---------- Kamera ---------- */
+let stream=null;
+async function listDev(){
+  try{const ds=await navigator.mediaDevices.enumerateDevices();
+    const fill=(sel,kind,cur)=>{const o=ds.filter(d=>d.kind===kind);sel.innerHTML=o.map((d,i)=>`<option value="${esc(d.deviceId)}">${esc(d.label||(kind==='videoinput'?'Kamera ':'Mikrofon ')+(i+1))}</option>`).join('');if(cur)sel.value=cur};
+    fill($('#selCam'),'videoinput',stream?.getVideoTracks()[0]?.getSettings().deviceId);
+    fill($('#selMic'),'audioinput',stream?.getAudioTracks()[0]?.getSettings().deviceId);
+  }catch(e){}
+}
+async function camOn(){
+  $('#camErr').textContent='';
+  if(!navigator.mediaDevices?.getUserMedia){$('#camErr').textContent='Browser ini tidak mendukung kamera. Buka file ini di Chrome atau Edge.';return false}
+  try{
+    stream?.getTracks().forEach(t=>t.stop());
+    const v=$('#selCam').value,a=$('#selMic').value,q=+$('#selQ').value;
+    stream=await navigator.mediaDevices.getUserMedia({
+      video:{deviceId:v?{exact:v}:undefined,width:{ideal:Math.round(q*16/9)},height:{ideal:q},frameRate:{ideal:30}},
+      audio:{deviceId:a?{exact:a}:undefined,echoCancellation:true,noiseSuppression:true}});
+    $('#cam').srcObject=stream;$('#noCam').classList.add('hide');await listDev();return true;
+  }catch(e){$('#camErr').textContent='Kamera/mikrofon tidak bisa dibuka ('+e.name+'). Pastikan izin diberikan di browser dan tidak dipakai aplikasi lain.';return false}
+}
+$('#camOn').onclick=camOn;
+$('#camApply').onclick=async()=>{$('#stage').classList.toggle('vert',$('#selF').value==='v');await camOn();$('#camDet').open=false};
+$('#selF').onchange=()=>$('#stage').classList.toggle('vert',$('#selF').value==='v');
+
+/* ---------- Prompter ---------- */
+const R={on:false,rec:false,paused:false,idx:-1,ptStart:0,acc:0,t0:0,last:0,y:0,marks:[],F:[]};
+const active=(now=performance.now())=>R.acc+(R.paused?0:now-R.t0);
+function renderScript(){
+  $('#scrTxt').innerHTML=(D.script||'').split(/\n/).map(l=>l.trim()).filter(Boolean)
+   .map(l=>l.startsWith('#')?`<h3>${esc(l.replace(/^#+\s*/,''))}</h3>`:`<p>${esc(l)}</p>`).join('')+'<div style="height:60vh"></div>';
+}
+function renderStrip(){
+  $('#strip').innerHTML=D.segs.map(g=>`<span style="flex:${Math.max(segTot(g),1)}">${g.pts.map(p=>`<em style="flex:${p.d}"></em>`).join('')}</span>`).join('');
+}
+function showPoint(i){
+  const F=R.F,p=F[i];if(!p)return;
+  $('#pSeg').innerHTML=`<b>Segmen ${p.si+1}</b> · ${esc(p.seg)}`;
+  $('#pNum').textContent=`Poin ${p.pi+1}/${p.n} · ${i+1} dari ${F.length}`;
+  $('#pTxt').textContent=p.t||'(poin tanpa judul)';
+  const nx=F[i+1];$('#pNext').textContent=nx?('Berikutnya: '+(nx.si!==p.si?'['+nx.seg+'] ':'')+(nx.t||'…')):'Ini poin terakhir';
+  document.querySelectorAll('#strip em').forEach((e,k)=>{e.className=k<i?'done':k===i?'cur':''});
+}
+function drawTimer(rem,d){
+  const t=$('#pTime');t.textContent=fmt(rem);t.className='ptime'+(rem<0?' over':rem<=10?' warn':'');
+  $('#pBar').classList.toggle('over',rem<0);$('#pFill').style.width=Math.min(100,(1-rem/d)*100)+'%';
+}
+function prepStudio(){
+  applyLook();R.F=flat();
+  const poin=D.mode==='poin';
+  $('#ovPoin').classList.toggle('hide',!poin);$('#ovNaskah').classList.toggle('hide',poin);
+  ['#bPrev','#bNext'].forEach(s=>$(s).classList.toggle('hide',!poin));
+  ['#bSlow','#bFast'].forEach(s=>$(s).classList.toggle('hide',poin));
+  $('#planInfo').textContent=poin?`Rencana ${fmt(allTot())} · ${R.F.length} poin`:`Naskah · kecepatan ${D.speed}`;
+  if(poin){renderStrip();if(R.F.length){showPoint(0);drawTimer(R.F[0].d,R.F[0].d)}else{$('#pTxt').textContent='Belum ada poin. Tambahkan di tab Rancang.';$('#pTime').textContent=''}}
+  else{renderScript();R.y=0;$('#scrTxt').style.transform='translateY(26%)'}
+}
+function go(i){
+  if(!R.on||D.mode!=='poin')return;
+  i=Math.max(0,Math.min(R.F.length-1,i));if(i===R.idx)return;
+  R.idx=i;R.ptStart=active();R.marks.push({at:R.ptStart,p:R.F[i]});showPoint(i);
+}
+function tick(now){
+  if(!R.on)return;
+  const a=active(now);
+  if(D.mode==='poin'){
+    const p=R.F[R.idx],rem=p.d-(a-R.ptStart)/1000;
+    if(rem<=0&&D.auto&&!R.paused&&R.idx<R.F.length-1)go(R.idx+1);
+    else drawTimer(rem,p.d);
+  }else{
+    if(!R.paused)R.y+=(now-R.last)/1000*D.speed*9;
+    $('#scrTxt').style.transform=`translateY(calc(26% - ${R.y}px))`;
+  }
+  R.last=now;
+  const b=$('#badge');b.textContent=(R.paused?'Jeda · ':'')+fmt(a/1000)+(D.mode==='poin'?' / '+fmt(allTot()):'');
+  requestAnimationFrame(tick);
+}
+$('#ovNaskah').addEventListener('wheel',e=>{if(D.mode==='naskah'){R.y=Math.max(0,R.y+e.deltaY*.6);if(!R.on)$('#scrTxt').style.transform=`translateY(calc(26% - ${R.y}px))`;e.preventDefault()}},{passive:false});
+
+/* ---------- Rekam ---------- */
+let rec=null,chunks=[],vLoop=0,mime='';
+const pickMime=()=>['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
+function recStream(){
+  if($('#selF').value!=='v')return stream;
+  const v=$('#cam'),vw=v.videoWidth,vh=v.videoHeight;
+  let w=Math.round(vh*9/16/2)*2,h=vh;if(w>vw){w=vw;h=Math.round(vw*16/9/2)*2}
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+  const sx=(vw-w)/2,sy=(vh-h)/2;
+  const draw=()=>{x.drawImage(v,sx,sy,w,h,0,0,w,h);vLoop=requestAnimationFrame(draw)};draw();
+  const s=c.captureStream(30);stream.getAudioTracks().forEach(t=>s.addTrack(t));return s;
+}
+function startRec(){
+  chunks=[];mime=pickMime();
+  try{rec=new MediaRecorder(recStream(),mime?{mimeType:mime,videoBitsPerSecond:8e6}:{})}catch(e){rec=new MediaRecorder(stream)}
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  const r=rec;r.onstop=()=>{cancelAnimationFrame(vLoop);finish(new Blob(chunks,{type:r.mimeType||mime||'video/webm'}))};
+  rec.start(1000);
+}
+
+async function start(withRec){
+  if(R.on)return;
+  if(D.mode==='poin'&&!R.F.length)return;
+  if(withRec&&!stream&&!(await camOn()))return;
+  if(withRec&&!window.MediaRecorder){$('#camErr').textContent='Browser ini tidak bisa merekam. Pakai Chrome atau Edge.';return}
+  R.on=true;R.rec=withRec;R.cd=true;
+  setCtl();
+  const c=$('#count');c.classList.remove('hide');
+  for(const n of[3,2,1]){c.textContent=n;await new Promise(r=>setTimeout(r,800))}
+  c.classList.add('hide');
+  if(!R.on)return;R.cd=false;
+  R.paused=false;R.acc=0;R.t0=R.last=performance.now();R.y=0;R.idx=-1;R.marks=[];
+  if(D.mode==='poin'){R.idx=0;R.ptStart=0;R.marks.push({at:0,p:R.F[0]});showPoint(0)}
+  if(withRec)startRec();
+  $('#badge').classList.remove('hide');$('#badge').classList.toggle('r',withRec);$('#idle').classList.add('hide');
+  setCtl();requestAnimationFrame(tick);
+}
+function pause(){
+  if(!R.on||R.cd)return;const now=performance.now();
+  if(R.paused){R.paused=false;R.t0=R.last=now;rec?.state==='paused'&&rec.resume()}
+  else{R.acc+=now-R.t0;R.paused=true;rec?.state==='recording'&&rec.pause()}
+  $('#bPause').textContent=R.paused?'▶ Lanjut':'⏸ Jeda';
+}
+function stop(){
+  if(!R.on)return;
+  if(R.cd){R.on=false;R.cd=false;$('#count').classList.add('hide');setCtl();return}
+  R.dur=active()/1000;R.on=false;
+  $('#badge').classList.add('hide');$('#idle').classList.remove('hide');$('#count').classList.add('hide');
+  if(rec&&rec.state!=='inactive')rec.stop();else if(R.dur>0)finish(null);
+  rec=null;setCtl();
+}
+function setCtl(){
+  const on=R.on;
+  $('#bPrac').disabled=$('#bRec').disabled=on;
+  $('#bPause').disabled=$('#bStop').disabled=$('#bPrev').disabled=$('#bNext').disabled=!on;
+  $('#bPause').textContent='⏸ Jeda';
+  $('#tEdit').disabled=on;
+}
+function finish(blob){
+  const poin=D.mode==='poin';
+  const marks=R.marks.map(m=>`${ch(m.at/1000)} ${m.p.pi===0?m.p.seg+' – ':''}${m.p.t||'Poin '+(m.p.pi+1)}`).join('\n');
+  $('#resT').textContent=blob?'Rekaman selesai':'Latihan selesai';
+  $('#resInfo').textContent=`Durasi ${fmt(R.dur)}`+(poin?` · rencana ${fmt(allTot())} (${R.dur>allTot()?'lebih':'kurang'} ${fmt(Math.abs(R.dur-allTot()))})`:'');
+  const box=$('#resVid');box.innerHTML='';
+  if(blob){
+    const url=URL.createObjectURL(blob),ext=/mp4/.test(blob.type)?'mp4':'webm';
+    const d=new Date(),p=n=>String(n).padStart(2,'0');
+    const name=`rekaman-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${ext}`;
+    const v=document.createElement('video');v.controls=true;v.src=url;box.append(v);
+    const a=document.createElement('a');a.className='btn';a.href=url;a.download=name;a.textContent='Unduh video ('+(blob.size/1048576).toFixed(1)+' MB, '+ext.toUpperCase()+')';
+    const w=document.createElement('div');w.className='row';w.style.marginTop='10px';w.append(a);box.append(w);
+  }
+  $('#resMarks').textContent=poin?marks:'Penanda hanya tersedia di mode Poin + timer.';
+  $('#copyM').classList.toggle('hide',!poin);
+  $('#res').classList.remove('hide');
+}
+$('#copyM').onclick=async e=>{try{await navigator.clipboard.writeText($('#resMarks').textContent);e.target.textContent='Tersalin ✓'}catch(x){e.target.textContent='Gagal, salin manual'}};
+$('#resClose').onclick=()=>{$('#res').classList.add('hide');$('#copyM').textContent='Salin penanda';prepStudio()};
+
+$('#bPrac').onclick=()=>start(false);$('#bRec').onclick=()=>start(true);
+$('#bPause').onclick=pause;$('#bStop').onclick=stop;
+$('#bPrev').onclick=()=>go(R.idx-1);$('#bNext').onclick=()=>go(R.idx+1);
+const sp=d=>{D.speed=Math.max(1,Math.min(15,D.speed+d));spEl.value=D.speed;save();$('#planInfo').textContent=`Naskah · kecepatan ${D.speed}`};
+$('#bSlow').onclick=()=>sp(-1);$('#bFast').onclick=()=>sp(1);
+
+document.addEventListener('keydown',e=>{
+  if(view!=='studio'||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||!$('#res').classList.contains('hide'))return;
+  const k=e.key;
+  if(k===' '){e.preventDefault();if(R.on)pause()}
+  else if(k==='ArrowRight'||k==='PageDown'){e.preventDefault();go(R.idx+1)}
+  else if(k==='ArrowLeft'||k==='PageUp'){e.preventDefault();go(R.idx-1)}
+  else if(k==='ArrowUp'&&D.mode==='naskah'){e.preventDefault();sp(1)}
+  else if(k==='ArrowDown'&&D.mode==='naskah'){e.preventDefault();sp(-1)}
+  else if(k==='Escape')stop();
+  else if((k==='r'||k==='R')&&!R.on)start(true);
+});
+window.addEventListener('beforeunload',e=>{if(R.rec&&R.on){e.preventDefault();e.returnValue=''}});
+
+function boot(){fsEl.value=D.fs;spEl.value=D.speed;$('#auto').checked=!!D.auto;$('#mirror').checked=!!D.mirror;$('#pos').value=D.pos||'top';$('#script').value=D.script||'';
+  setMode(D.mode||'poin');renderSegs();est();applyLook()}
+boot();
+}
+</script>
+</body>
+</html>
